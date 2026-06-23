@@ -2,11 +2,11 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/codex-notch-regression.XXXXXX")"
+BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/notchai-regression.XXXXXX")"
 trap 'rm -rf "${BUILD_DIR}"' EXIT
 
 if [[ ! -x /usr/bin/sqlite3 ]]; then
-  echo "Missing /usr/bin/sqlite3, cannot run codex监测 regression tests" >&2
+  echo "Missing /usr/bin/sqlite3, cannot run NotchAI regression tests" >&2
   exit 1
 fi
 

@@ -109,6 +109,7 @@ private struct SettingsDraft: Equatable {
     var showPeriodUsage = true
     var taskHistoryRange: TaskHistoryRange = .threeDays
     var notchDisplaySource: NotchDisplaySource = .codex
+    var interfaceTheme: InterfaceTheme = .automatic
     var remoteMonitorEnabled = false
     var remoteCodexDataSource: RemoteCodexDataSource = .cpaManagerPlus
     var cliproxyPanelURL = ""
@@ -149,6 +150,7 @@ private struct SettingsDraft: Equatable {
         showPeriodUsage = settings.showPeriodUsage
         taskHistoryRange = settings.taskHistoryRange
         notchDisplaySource = settings.notchDisplaySource
+        interfaceTheme = settings.interfaceTheme
         remoteMonitorEnabled = settings.remoteMonitorEnabled
         remoteCodexDataSource = settings.remoteCodexDataSource
         cliproxyPanelURL = settings.cliproxyPanelURL
@@ -231,6 +233,8 @@ struct SettingsView: View {
         }
         .frame(width: 900)
         .frame(minHeight: 660)
+        .background(WindowAppearanceSync(theme: settings.interfaceTheme).frame(width: 0, height: 0))
+        .codexInterfaceTheme(settings.interfaceTheme)
         .onAppear {
             reloadDraft()
         }
@@ -279,6 +283,16 @@ struct SettingsView: View {
         accountEditorValidationMessage == nil
     }
 
+    private var interfaceThemeBinding: Binding<InterfaceTheme> {
+        Binding(
+            get: { draft.interfaceTheme },
+            set: { newTheme in
+                draft.interfaceTheme = newTheme
+                settings.interfaceTheme = newTheme
+            }
+        )
+    }
+
     private var hasRemoteChanges: Bool {
         let current = currentDraft
         return draft.remoteMonitorEnabled != current.remoteMonitorEnabled
@@ -293,7 +307,7 @@ struct SettingsView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("codex监测设置")
+                Text("NotchAI 设置")
                     .font(.system(size: 18, weight: .bold))
             }
 
@@ -488,6 +502,15 @@ struct SettingsView: View {
         }
 
         Section("启动与外观") {
+            Picker(selection: interfaceThemeBinding) {
+                ForEach(InterfaceTheme.allCases) { theme in
+                    Text(theme.label).tag(theme)
+                }
+            } label: {
+                HelpLabel(title: "界面主题", help: "自动会跟随 macOS 外观；日间和夜间会固定 NotchAI 的刘海条、详情面板和设置窗口显示效果。")
+            }
+            .pickerStyle(.segmented)
+
             Picker(selection: $draft.secretStorageMode) {
                 ForEach(SecretStorageMode.allCases) { mode in
                     Text(mode.label).tag(mode)
@@ -502,7 +525,7 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
 
             Toggle(isOn: $draft.launchAtLoginEnabled) {
-                HelpLabel(title: "开机自启", help: "登录 macOS 后自动启动 codex监测。保存时才会调用系统启动项接口。")
+                HelpLabel(title: "开机自启", help: "登录 macOS 后自动启动 NotchAI。保存时才会调用系统启动项接口。")
             }
             Toggle(isOn: $draft.enablePulse) {
                 HelpLabel(title: "运行指示灯动画", help: "控制运行中状态点和外部提醒状态点是否带轻微呼吸动画。关闭可进一步降低功耗。")
@@ -523,13 +546,13 @@ struct SettingsView: View {
     }
 
     private var aboutContent: some View {
-        Section("关于 codex监测") {
+        Section("关于 NotchAI") {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 12) {
                     AppLogoMark(size: 48)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("codex监测")
+                        Text("NotchAI")
                             .font(.system(size: 18, weight: .bold))
                         Text("Mac 刘海屏上的 Codex 与远程账号监测工具")
                             .font(.system(size: 12, weight: .medium))
@@ -545,7 +568,7 @@ struct SettingsView: View {
                 infoRow(title: "本机监测", value: "Codex 运行状态、额度和 token 用量")
                 infoRow(title: "远程监测", value: "CLIProxyAPI、CPA Manager Plus、NewAPI、Sub2API")
 
-                Text("codex监测用于在 Mac 刘海屏区域展示 Codex 本机状态、额度用量和远程账号监测信息。")
+                Text("NotchAI 用于在 Mac 刘海屏区域展示 Codex 本机状态、额度用量和远程账号监测信息。")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1419,6 +1442,7 @@ struct SettingsView: View {
         settings.showPeriodUsage = next.showPeriodUsage
         settings.taskHistoryRange = next.taskHistoryRange
         settings.notchDisplaySource = next.notchDisplaySource
+        settings.interfaceTheme = next.interfaceTheme
 
         settings.remoteCodexDataSource = next.remoteCodexDataSource
         settings.cliproxyPanelURL = next.cliproxyPanelURL

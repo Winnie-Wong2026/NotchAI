@@ -80,7 +80,7 @@ struct SecretStoreFactory {
 }
 
 struct KeychainSecretStore: SecretStore {
-    static let service = "com.alight.codexnotch.secret-vault"
+    static let service = "com.winniewong2026.notchai.secret-vault"
     static let account = "default"
 
     func loadVault() throws -> SecretVault {
@@ -122,7 +122,7 @@ struct DatabaseSecretStore: SecretStore {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         return base
-            .appendingPathComponent("codex监测", isDirectory: true)
+            .appendingPathComponent("NotchAI", isDirectory: true)
             .appendingPathComponent("secrets.sqlite3")
     }
 

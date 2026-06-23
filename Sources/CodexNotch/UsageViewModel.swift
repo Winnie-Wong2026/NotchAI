@@ -412,4 +412,6 @@ private struct LocalUsageSettingsSnapshot: Equatable {
 @MainActor
 final class OverlayState: ObservableObject {
     @Published var isExpanded = false
+    @Published var isIslandVisible = false
+    @Published var isDetailVisible = false
 }

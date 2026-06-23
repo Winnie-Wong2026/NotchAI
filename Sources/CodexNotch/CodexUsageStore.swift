@@ -927,7 +927,7 @@ final class CodexUsageStore: @unchecked Sendable {
 
     private func runRipgrepTokenSearch(executable: String, paths: [String]) -> String? {
         let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("codex-notch-token-lines-\(UUID().uuidString).txt")
+            .appendingPathComponent("notchai-token-lines-\(UUID().uuidString).txt")
         defer {
             try? FileManager.default.removeItem(at: outputURL)
         }
@@ -953,7 +953,7 @@ final class CodexUsageStore: @unchecked Sendable {
             fi
             exit "$status"
             """,
-            "codex-notch-token-search",
+            "notchai-token-search",
             executable,
             outputURL.path,
             String(UsageScanPolicy.periodUsageTailLineLimit * Int(UsageScanPolicy.estimatedTokenLineBytes))
@@ -1746,7 +1746,7 @@ final class CodexUsageStore: @unchecked Sendable {
     }
 
     private func appServerRateLimitScript() -> String {
-        let initialize = #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"codex-notch","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}"#
+        let initialize = #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"notchai","version":"1.0"},"capabilities":{"experimentalApi":true}}}"#
         let initialized = #"{"jsonrpc":"2.0","method":"initialized"}"#
         let readRateLimits = #"{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read","params":null}"#
 

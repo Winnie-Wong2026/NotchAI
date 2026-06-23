@@ -23,7 +23,7 @@ struct CodexNotchApp {
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
-        ProcessInfo.processInfo.disableAutomaticTermination("codex监测 runs as a persistent notch overlay")
+        ProcessInfo.processInfo.disableAutomaticTermination("NotchAI runs as a persistent notch overlay")
         app.run()
     }
 }
@@ -46,8 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appItem = NSMenuItem()
         mainMenu.addItem(appItem)
-        let appMenu = NSMenu(title: "codex监测")
-        appMenu.addItem(withTitle: "退出 codex监测", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appMenu = NSMenu(title: "NotchAI")
+        appMenu.addItem(withTitle: "退出 NotchAI", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
         let editItem = NSMenuItem()
@@ -81,6 +81,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @MainActor
 final class NotchOverlayController {
+    private enum OverlayAnimation {
+        static let islandDuration: TimeInterval = 0.22
+        static let detailDuration: TimeInterval = 0.28
+        static let idleHideDelay: TimeInterval = 0.38
+        static let revealPadding: CGFloat = 8
+    }
+
     private let settings = CodexNotchSettings()
     private lazy var viewModel = UsageViewModel(settings: settings)
     private lazy var remoteViewModel = RemoteMonitorViewModel(settings: settings)
@@ -100,6 +107,13 @@ final class NotchOverlayController {
     )
     private var cancellables: Set<AnyCancellable> = []
     private var eventMonitors: [Any] = []
+    private var islandVisibleFrame: NSRect = .zero
+    private var detailVisibleFrame: NSRect = .zero
+    private var isIslandVisible = false
+    private var isPointerInsideRevealArea = false
+    private var pendingHideWorkItem: DispatchWorkItem?
+    private var islandVisibilityGeneration = 0
+    private var detailVisibilityGeneration = 0
 
     init() {
         window = NSPanel(
@@ -117,6 +131,7 @@ final class NotchOverlayController {
 
         configureWindow()
         configureContent()
+        applyWindowAppearances()
         observeState()
         observeScreenChanges()
         installEventMonitors()
@@ -124,7 +139,7 @@ final class NotchOverlayController {
     }
 
     func show() {
-        window.orderFrontRegardless()
+        refreshIslandVisibility(animated: false)
     }
 
     private func configureWindow() {
@@ -132,7 +147,9 @@ final class NotchOverlayController {
         window.isOpaque = false
         window.hasShadow = false
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-        window.ignoresMouseEvents = false
+        window.alphaValue = 1
+        window.ignoresMouseEvents = true
+        window.acceptsMouseMovedEvents = true
         window.isMovableByWindowBackground = false
         window.collectionBehavior = [
             .canJoinAllSpaces,
@@ -145,7 +162,9 @@ final class NotchOverlayController {
         detailWindow.isOpaque = false
         detailWindow.hasShadow = false
         detailWindow.level = .statusBar
-        detailWindow.ignoresMouseEvents = false
+        detailWindow.alphaValue = 1
+        detailWindow.ignoresMouseEvents = true
+        detailWindow.acceptsMouseMovedEvents = true
         detailWindow.isMovableByWindowBackground = false
         detailWindow.collectionBehavior = [
             .canJoinAllSpaces,
@@ -178,6 +197,7 @@ final class NotchOverlayController {
             remoteViewModel: remoteViewModel,
             newAPIViewModel: newAPIViewModel,
             subAPIViewModel: subAPIViewModel,
+            overlayState: overlayState,
             settings: settings,
             onSettings: { [weak self] in
                 self?.showSettings()
@@ -206,7 +226,26 @@ final class NotchOverlayController {
         overlayState.$isExpanded
             .removeDuplicates()
             .sink { [weak self] isExpanded in
-                self?.setDetailVisible(isExpanded)
+                guard let self else {
+                    return
+                }
+                self.setDetailVisible(isExpanded)
+                self.refreshIslandVisibility(animated: true)
+            }
+            .store(in: &cancellables)
+
+        viewModel.$snapshot
+            .map(\.isRunning)
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                self?.refreshIslandVisibility(animated: true)
+            }
+            .store(in: &cancellables)
+
+        settings.$interfaceTheme
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                self?.applyWindowAppearances()
             }
             .store(in: &cancellables)
 
@@ -263,7 +302,33 @@ final class NotchOverlayController {
             .store(in: &cancellables)
     }
 
+    private func applyWindowAppearances() {
+        let appearance = settings.interfaceTheme.nsAppearance
+        window.appearance = appearance
+        detailWindow.appearance = appearance
+        settingsController.applyAppearance()
+    }
+
     private func installEventMonitors() {
+        let mouseMoveMask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+
+        if let globalMouseMoveMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseMoveMask, handler: { [weak self] _ in
+            Task { @MainActor in
+                self?.handlePointerMoved()
+            }
+        }) {
+            eventMonitors.append(globalMouseMoveMonitor)
+        }
+
+        if let localMouseMoveMonitor = NSEvent.addLocalMonitorForEvents(matching: mouseMoveMask, handler: { [weak self] event in
+            Task { @MainActor in
+                self?.handlePointerMoved()
+            }
+            return event
+        }) {
+            eventMonitors.append(localMouseMoveMonitor)
+        }
+
         if let globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             Task { @MainActor in
                 self?.closeIfClickIsOutside()
@@ -299,28 +364,53 @@ final class NotchOverlayController {
     }
 
     private func closeIfClickIsOutside() {
-        guard overlayState.isExpanded else {
+        let location = NSEvent.mouseLocation
+        let isInsideOverlay = revealFrame.contains(location)
+            || (overlayState.isExpanded && detailWindow.frame.contains(location))
+        isPointerInsideRevealArea = isInsideOverlay
+
+        if isInsideOverlay {
+            setIslandVisible(true, animated: true)
             return
         }
 
-        let location = NSEvent.mouseLocation
-        if window.frame.contains(location) || detailWindow.frame.contains(location) {
-            return
+        if overlayState.isExpanded {
+            overlayState.isExpanded = false
         }
-        overlayState.isExpanded = false
+        scheduleIslandHideIfIdle()
     }
 
     private func setDetailVisible(_ visible: Bool) {
         updateFrames()
         if visible {
+            setIslandVisible(true, animated: true)
+            detailVisibilityGeneration += 1
             if window.childWindows?.contains(detailWindow) != true {
                 window.addChildWindow(detailWindow, ordered: .below)
             }
+            if !detailWindow.isVisible {
+                detailWindow.setFrame(detailVisibleFrame, display: false)
+            }
+            detailWindow.ignoresMouseEvents = false
             detailWindow.order(.below, relativeTo: window.windowNumber)
             window.orderFrontRegardless()
+            overlayState.isDetailVisible = true
         } else {
-            window.removeChildWindow(detailWindow)
-            detailWindow.orderOut(nil)
+            detailVisibilityGeneration += 1
+            let generation = detailVisibilityGeneration
+            overlayState.isDetailVisible = false
+            detailWindow.ignoresMouseEvents = true
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + OverlayAnimation.detailDuration) { [weak self] in
+                Task { @MainActor in
+                    guard let self, generation == self.detailVisibilityGeneration, !self.overlayState.isExpanded else {
+                        return
+                    }
+                    self.window.removeChildWindow(self.detailWindow)
+                    self.detailWindow.orderOut(nil)
+                    self.scheduleIslandHideIfIdle()
+                }
+            }
         }
     }
 
@@ -337,6 +427,15 @@ final class NotchOverlayController {
     }
 
     private func updateFrames() {
+        updateFrameCache()
+
+        window.setFrame(islandVisibleFrame, display: true, animate: false)
+        window.contentView?.frame = NSRect(x: 0, y: 0, width: IslandMetrics.width, height: IslandMetrics.collapsedHeight)
+        detailWindow.setFrame(detailVisibleFrame, display: true, animate: false)
+        detailWindow.contentView?.frame = NSRect(x: 0, y: 0, width: IslandMetrics.width, height: currentDetailHeight)
+    }
+
+    private func updateFrameCache() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else {
             return
         }
@@ -344,18 +443,118 @@ final class NotchOverlayController {
         let detailHeight = currentDetailHeight
         let x = screen.frame.midX - IslandMetrics.width / 2
         let islandY = screen.frame.maxY - IslandMetrics.collapsedHeight
-        let islandFrame = NSRect(x: x, y: islandY, width: IslandMetrics.width, height: IslandMetrics.collapsedHeight)
-        let detailFrame = NSRect(
+        islandVisibleFrame = NSRect(x: x, y: islandY, width: IslandMetrics.width, height: IslandMetrics.collapsedHeight)
+        detailVisibleFrame = NSRect(
             x: x,
             y: islandY - detailHeight + IslandMetrics.detailOverlap,
             width: IslandMetrics.width,
             height: detailHeight
         )
+    }
 
-        window.setFrame(islandFrame, display: true, animate: false)
-        window.contentView?.frame = NSRect(x: 0, y: 0, width: IslandMetrics.width, height: IslandMetrics.collapsedHeight)
-        detailWindow.setFrame(detailFrame, display: true, animate: false)
-        detailWindow.contentView?.frame = NSRect(x: 0, y: 0, width: IslandMetrics.width, height: detailHeight)
+    private var revealFrame: NSRect {
+        islandVisibleFrame.insetBy(
+            dx: -OverlayAnimation.revealPadding,
+            dy: -OverlayAnimation.revealPadding
+        )
+    }
+
+    private var shouldKeepIslandVisible: Bool {
+        viewModel.snapshot.isRunning || overlayState.isExpanded || isPointerInsideRevealArea
+    }
+
+    private func handlePointerMoved() {
+        updateFrameCache()
+        let location = NSEvent.mouseLocation
+        let isInside = revealFrame.contains(location)
+            || (overlayState.isExpanded && detailWindow.frame.contains(location))
+
+        guard isInside != isPointerInsideRevealArea else {
+            return
+        }
+
+        isPointerInsideRevealArea = isInside
+        if isInside {
+            setIslandVisible(true, animated: true)
+        } else {
+            scheduleIslandHideIfIdle()
+        }
+    }
+
+    private func refreshIslandVisibility(animated: Bool) {
+        updateFrameCache()
+        if shouldKeepIslandVisible {
+            setIslandVisible(true, animated: animated)
+        } else {
+            scheduleIslandHideIfIdle(animated: animated)
+        }
+    }
+
+    private func scheduleIslandHideIfIdle(animated: Bool = true) {
+        pendingHideWorkItem?.cancel()
+
+        guard !shouldKeepIslandVisible else {
+            return
+        }
+
+        let workItem = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.shouldKeepIslandVisible else {
+                    return
+                }
+                self.setIslandVisible(false, animated: animated)
+            }
+        }
+        pendingHideWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + OverlayAnimation.idleHideDelay, execute: workItem)
+    }
+
+    private func setIslandVisible(_ visible: Bool, animated: Bool) {
+        pendingHideWorkItem?.cancel()
+        pendingHideWorkItem = nil
+        updateFrameCache()
+        islandVisibilityGeneration += 1
+        let generation = islandVisibilityGeneration
+
+        if visible {
+            isIslandVisible = true
+            window.ignoresMouseEvents = false
+            if !window.isVisible {
+                overlayState.isIslandVisible = false
+                window.setFrame(islandVisibleFrame, display: false)
+                window.orderFrontRegardless()
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, generation == self.islandVisibilityGeneration, self.isIslandVisible else {
+                        return
+                    }
+                    self.overlayState.isIslandVisible = true
+                }
+            } else {
+                overlayState.isIslandVisible = true
+            }
+            window.setFrame(islandVisibleFrame, display: true)
+        } else {
+            guard isIslandVisible || window.isVisible else {
+                overlayState.isIslandVisible = false
+                window.setFrame(islandVisibleFrame, display: false)
+                window.ignoresMouseEvents = true
+                return
+            }
+
+            isIslandVisible = false
+            overlayState.isIslandVisible = false
+            window.ignoresMouseEvents = true
+
+            let delay = animated ? OverlayAnimation.islandDuration : 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                Task { @MainActor in
+                    guard let self, generation == self.islandVisibilityGeneration, !self.isIslandVisible else {
+                        return
+                    }
+                    self.window.orderOut(nil)
+                }
+            }
+        }
     }
 
     private func showSettings() {
@@ -423,9 +622,14 @@ final class SettingsWindowController {
     func show() {
         let window = window ?? makeWindow()
         self.window = window
+        applyAppearance()
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applyAppearance() {
+        window?.appearance = settings.interfaceTheme.nsAppearance
     }
 
     private func makeWindow() -> NSWindow {
@@ -443,8 +647,9 @@ final class SettingsWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "codex监测设置"
+        window.title = "NotchAI 设置"
         window.contentView = hostingView
+        window.appearance = settings.interfaceTheme.nsAppearance
         window.isReleasedWhenClosed = false
         return window
     }

@@ -227,6 +227,25 @@ enum NotchDisplaySource: String, CaseIterable, Identifiable, Equatable {
     }
 }
 
+enum InterfaceTheme: String, CaseIterable, Identifiable, Equatable {
+    case automatic
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .automatic:
+            "自动"
+        case .light:
+            "日间"
+        case .dark:
+            "夜间"
+        }
+    }
+}
+
 enum BalanceMonitorSource: String, CaseIterable, Identifiable, Equatable, Codable {
     case newAPI
     case subAPI

@@ -1,4 +1,4 @@
-# codex监测 / Codex Monitor
+# NotchAI
 
 <p>
   <a href="#中文">中文</a> |
@@ -9,7 +9,7 @@
 
 ## 中文
 
-codex监测是一款原生 macOS 刘海屏监测工具。它会贴合 MacBook 刘海区域，在左右两侧显示 Codex 本地运行状态、剩余额度或远程面板状态，并可以展开成类似灵动岛的详情面板。
+NotchAI 是一款原生 macOS 刘海屏监测工具。它会贴合 MacBook 刘海区域，在左右两侧显示 Codex 本地运行状态、剩余额度或远程面板状态，并可以展开成类似灵动岛的详情面板。
 
 项目当前支持本机 Codex、CLIProxyAPI / CPA Manager Plus、NewAPI 和 Sub2API 多类数据源，适合需要长期观察 Codex 使用量、账号额度和远程代理面板状态的用户。
 
@@ -100,7 +100,7 @@ NewAPI 和 Sub2API 用于监测普通用户账号余额，而不是管理员侧�
 应用支持两种密钥存储方式：
 
 - `钥匙串`：默认方式，安全性更高。由于当前应用是本地 ad-hoc 签名，更新应用后 macOS 可能会重新请求访问授权。
-- `本机数据库`：保存在 `~/Library/Application Support/codex监测/secrets.sqlite3`，文件权限限制为当前用户可读写。它可以减少钥匙串授权弹窗，但安全性低于钥匙串。
+- `本机数据库`：保存在 `~/Library/Application Support/NotchAI/secrets.sqlite3`，文件权限限制为当前用户可读写。它可以减少钥匙串授权弹窗，但安全性低于钥匙串。
 
 切换存储方式时，应用会把当前已保存的密钥迁移到新的存储位置。请不要把本机数据库文件提交到 GitHub 或分享给他人。
 
@@ -132,8 +132,8 @@ swift build -c release
 DMG 会输出到 `dist/`，文件名包含软件名、版本号和支持架构，例如：
 
 ```text
-dist/codex-monitor-0.1.0-arm64.dmg
-dist/codex-monitor-0.1.0-amd64.dmg
+dist/NotchAI-1.0-arm64.dmg
+dist/NotchAI-1.0-amd64.dmg
 ```
 
 安装到当前用户的 Applications 目录：
@@ -145,7 +145,7 @@ dist/codex-monitor-0.1.0-amd64.dmg
 安装脚本会复制到：
 
 ```text
-~/Applications/codex监测.app
+~/Applications/NotchAI.app
 ```
 
 因此本机更新通常不需要管理员密码。
@@ -170,6 +170,12 @@ dist/codex-monitor-0.1.0-amd64.dmg
 ./scripts/run-regression-tests.sh
 ```
 
+### 开源协议
+
+本项目以 MIT License 发布，详见 [LICENSE](LICENSE)。
+
+项目基于 `ALight777/codex-monitor` 修改并保留来源说明，详见 [NOTICE](NOTICE.md)。
+
 ### 注意事项
 
 - 本项目当前面向 MacBook 刘海屏设计。在无刘海屏或外接显示器上也可以运行，但视觉位置可能需要按实际设备调整。
@@ -193,7 +199,7 @@ scripts/run-regression-tests.sh  运行回归测试
 
 ## English
 
-Codex Monitor is a native macOS notch overlay for monitoring Codex activity, local usage, and several remote account panels. It sits around the MacBook notch like a compact dynamic island, showing a small status indicator on the left and key metrics on the right.
+NotchAI is a native macOS notch overlay for monitoring Codex activity, local usage, and several remote account panels. It sits around the MacBook notch like a compact dynamic island, showing a small status indicator on the left and key metrics on the right.
 
 The app currently supports local Codex telemetry, CLIProxyAPI / CPA Manager Plus, NewAPI, and Sub2API. It is designed for users who want a persistent, low-friction view of Codex activity, quota status, and remote account balances.
 
@@ -284,7 +290,7 @@ Question-mark buttons next to setting labels explain what each option does. Most
 The app supports two secret storage modes:
 
 - `Keychain`: the default and more secure option. Because the app is currently ad-hoc signed, macOS may ask for Keychain access again after app updates.
-- `Local database`: stores secrets in `~/Library/Application Support/codex监测/secrets.sqlite3` with current-user-only file permissions. This reduces Keychain prompts, but is less secure than Keychain.
+- `Local database`: stores secrets in `~/Library/Application Support/NotchAI/secrets.sqlite3` with current-user-only file permissions. This reduces Keychain prompts, but is less secure than Keychain.
 
 When switching storage modes, the app migrates currently saved secrets into the selected store. Do not commit or share the local secret database.
 
@@ -316,8 +322,8 @@ Build a double-clickable `.app` and `.dmg`:
 The DMG is written to `dist/` with the app name, version, and supported architecture in the filename, for example:
 
 ```text
-dist/codex-monitor-0.1.0-arm64.dmg
-dist/codex-monitor-0.1.0-amd64.dmg
+dist/NotchAI-1.0-arm64.dmg
+dist/NotchAI-1.0-amd64.dmg
 ```
 
 Install into the current user's Applications folder:
@@ -329,7 +335,7 @@ Install into the current user's Applications folder:
 The install script copies the app to:
 
 ```text
-~/Applications/codex监测.app
+~/Applications/NotchAI.app
 ```
 
 Local updates usually do not require an administrator password.
@@ -353,6 +359,12 @@ Run regression tests:
 ```bash
 ./scripts/run-regression-tests.sh
 ```
+
+### License
+
+This project is released under the MIT License. See [LICENSE](LICENSE).
+
+This project is based on `ALight777/codex-monitor` and keeps source attribution in [NOTICE](NOTICE.md).
 
 ### Notes
 

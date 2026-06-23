@@ -24,10 +24,10 @@ private struct SMAppServiceLaunchAtLoginManager: LaunchAtLoginManaging {
 
 @MainActor
 final class CodexNotchSettings: ObservableObject {
-    static let cliproxyKeychainService = "com.alight.codexnotch.cliproxy.management-key"
+    static let cliproxyKeychainService = "com.winniewong2026.notchai.cliproxy.management-key"
     static let cliproxyKeychainAccount = "default"
-    static let newAPIKeychainService = "com.alight.codexnotch.newapi.password"
-    static let subAPIKeychainService = "com.alight.codexnotch.subapi.password"
+    static let newAPIKeychainService = "com.winniewong2026.notchai.newapi.password"
+    static let subAPIKeychainService = "com.winniewong2026.notchai.subapi.password"
 
     private enum Keys {
         static let activeRefreshInterval = "activeRefreshInterval"
@@ -40,6 +40,7 @@ final class CodexNotchSettings: ObservableObject {
         static let enablePulse = "enablePulse"
         static let taskHistoryRange = "taskHistoryRange"
         static let notchDisplaySource = "notchDisplaySource"
+        static let interfaceTheme = "interfaceTheme"
         static let remoteMonitorEnabled = "remoteMonitorEnabled"
         static let remoteCodexDataSource = "remoteCodexDataSource"
         static let cliproxyPanelURL = "cliproxyPanelURL"
@@ -131,6 +132,12 @@ final class CodexNotchSettings: ObservableObject {
     @Published var notchDisplaySource: NotchDisplaySource {
         didSet {
             defaults.set(notchDisplaySource.rawValue, forKey: Keys.notchDisplaySource)
+        }
+    }
+
+    @Published var interfaceTheme: InterfaceTheme {
+        didSet {
+            defaults.set(interfaceTheme.rawValue, forKey: Keys.interfaceTheme)
         }
     }
 
@@ -367,7 +374,7 @@ final class CodexNotchSettings: ObservableObject {
             key: .newAPIManagement,
             legacyLocations: [
                 (Self.newAPIKeychainService, Self.cliproxyKeychainAccount),
-                ("com.alight.codexnotch.newapi.management-key", Self.cliproxyKeychainAccount)
+                ("com.winniewong2026.notchai.newapi.management-key", Self.cliproxyKeychainAccount)
             ],
             vault: &loadedVault
         ) || migratedSecretVault
@@ -388,6 +395,7 @@ final class CodexNotchSettings: ObservableObject {
         self.enablePulse = defaults.object(forKey: Keys.enablePulse) as? Bool ?? true
         self.taskHistoryRange = TaskHistoryRange(rawValue: defaults.string(forKey: Keys.taskHistoryRange) ?? "") ?? .threeDays
         self.notchDisplaySource = NotchDisplaySource(rawValue: defaults.string(forKey: Keys.notchDisplaySource) ?? "") ?? .codex
+        self.interfaceTheme = InterfaceTheme(rawValue: defaults.string(forKey: Keys.interfaceTheme) ?? "") ?? .automatic
         self.remoteMonitorEnabled = defaults.object(forKey: Keys.remoteMonitorEnabled) as? Bool ?? false
         self.remoteCodexDataSource = RemoteCodexDataSource(rawValue: defaults.string(forKey: Keys.remoteCodexDataSource) ?? "") ?? .cpaManagerPlus
         self.cliproxyPanelURL = defaults.string(forKey: Keys.cliproxyPanelURL) ?? ""
@@ -671,9 +679,9 @@ final class CodexNotchSettings: ObservableObject {
     private static func balanceAccountKeychainService(for source: BalanceMonitorSource) -> String {
         switch source {
         case .newAPI:
-            "com.alight.codexnotch.newapi.account-password"
+            "com.winniewong2026.notchai.newapi.account-password"
         case .subAPI:
-            "com.alight.codexnotch.subapi.account-password"
+            "com.winniewong2026.notchai.subapi.account-password"
         }
     }
 

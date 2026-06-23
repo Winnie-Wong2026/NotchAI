@@ -2,9 +2,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="codex监测"
+APP_NAME="NotchAI"
 SOURCE_APP="$ROOT_DIR/dist/$APP_NAME.app"
-INSTALL_DIR="${CODEX_NOTCH_INSTALL_DIR:-$HOME/Applications}"
+INSTALL_DIR="${NOTCHAI_INSTALL_DIR:-${CODEX_NOTCH_INSTALL_DIR:-$HOME/Applications}}"
 TARGET_APP="$INSTALL_DIR/$APP_NAME.app"
 
 if [[ ! -d "$SOURCE_APP" ]]; then

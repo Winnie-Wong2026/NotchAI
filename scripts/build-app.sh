@@ -2,10 +2,10 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="codex监测"
-PACKAGE_NAME="codex-monitor"
-APP_VERSION="0.1.0"
-BUNDLE_ID="com.alight.codexnotch"
+APP_NAME="NotchAI"
+PACKAGE_NAME="NotchAI"
+APP_VERSION="1.0"
+BUNDLE_ID="com.winniewong2026.notchai"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/$APP_NAME.app"
 DMG_STAGE_DIR="$DIST_DIR/dmg-stage"
@@ -13,6 +13,7 @@ PACKAGE_STAGE_DIR="$DIST_DIR/package-stage"
 
 cd "$ROOT_DIR"
 swift "$ROOT_DIR/scripts/generate-app-icon.swift"
+mkdir -p "$DIST_DIR"
 find "$DIST_DIR" -maxdepth 1 -type f \( -name "$APP_NAME.dmg" -o -name "$APP_NAME-*.dmg" -o -name "$PACKAGE_NAME-*.dmg" \) -delete
 rm -rf "$DMG_STAGE_DIR" "$PACKAGE_STAGE_DIR"
 

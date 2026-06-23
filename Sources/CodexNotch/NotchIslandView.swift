@@ -30,6 +30,107 @@ private struct CollapsedMetric: Identifiable {
     let color: Color
 }
 
+private struct NotchTheme {
+    let interfaceTheme: InterfaceTheme
+    let systemColorScheme: ColorScheme
+
+    private var isDark: Bool {
+        interfaceTheme.resolvedColorScheme(systemColorScheme: systemColorScheme) == .dark
+    }
+
+    private var foregroundBase: Color {
+        isDark ? .white : .black
+    }
+
+    var surfaceFill: Color {
+        isDark
+            ? Color.black.opacity(0.985)
+            : Color(red: 0.965, green: 0.970, blue: 0.980).opacity(0.985)
+    }
+
+    var notchMaskFill: Color {
+        surfaceFill
+    }
+
+    var surfaceBorder: Color {
+        foregroundBase.opacity(isDark ? 0.08 : 0.12)
+    }
+
+    var surfaceShadow: Color {
+        isDark ? .clear : Color.black.opacity(0.16)
+    }
+
+    var primaryText: Color {
+        foregroundBase.opacity(isDark ? 0.92 : 0.88)
+    }
+
+    var strongText: Color {
+        foregroundBase.opacity(isDark ? 0.90 : 0.86)
+    }
+
+    var secondaryText: Color {
+        foregroundBase.opacity(isDark ? 0.58 : 0.60)
+    }
+
+    var tertiaryText: Color {
+        foregroundBase.opacity(isDark ? 0.50 : 0.50)
+    }
+
+    var dimText: Color {
+        foregroundBase.opacity(isDark ? 0.66 : 0.66)
+    }
+
+    var inactiveText: Color {
+        foregroundBase.opacity(isDark ? 0.48 : 0.46)
+    }
+
+    var metricLabelText: Color {
+        foregroundBase.opacity(isDark ? 0.60 : 0.56)
+    }
+
+    var positiveMetric: Color {
+        isDark ? Color(red: 0.61, green: 0.95, blue: 0.68) : Color(red: 0.05, green: 0.56, blue: 0.25)
+    }
+
+    var infoMetric: Color {
+        isDark ? Color(red: 0.50, green: 0.78, blue: 1.00) : Color(red: 0.03, green: 0.36, blue: 0.72)
+    }
+
+    var cardFill: Color {
+        foregroundBase.opacity(isDark ? 0.035 : 0.040)
+    }
+
+    var subtleFill: Color {
+        foregroundBase.opacity(isDark ? 0.026 : 0.032)
+    }
+
+    var selectedFill: Color {
+        foregroundBase.opacity(isDark ? 0.12 : 0.10)
+    }
+
+    var border: Color {
+        foregroundBase.opacity(isDark ? 0.08 : 0.10)
+    }
+
+    var buttonFill: Color {
+        foregroundBase.opacity(isDark ? 0.035 : 0.050)
+    }
+
+    var buttonPressedFill: Color {
+        foregroundBase.opacity(isDark ? 0.08 : 0.10)
+    }
+
+    var idleDot: Color {
+        isDark
+            ? Color(red: 0.31, green: 0.33, blue: 0.37)
+            : Color(red: 0.56, green: 0.58, blue: 0.62)
+    }
+
+    var idleShadow: Color {
+        foregroundBase.opacity(isDark ? 0.08 : 0.12)
+    }
+}
+
 struct NotchIslandView: View {
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var remoteViewModel: RemoteMonitorViewModel
@@ -39,9 +140,15 @@ struct NotchIslandView: View {
     @ObservedObject var settings: CodexNotchSettings
     let onSettings: () -> Void
     @State private var pulse = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
 
     private var snapshot: UsageSnapshot {
         viewModel.snapshot
+    }
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: settings.interfaceTheme, systemColorScheme: colorScheme)
     }
 
     var body: some View {
@@ -54,6 +161,10 @@ struct NotchIslandView: View {
             height: IslandMetrics.collapsedHeight,
             alignment: .top
         )
+        .scaleEffect(overlayState.isIslandVisible ? 1 : 0.58, anchor: .top)
+        .animation(.spring(response: 0.24, dampingFraction: 0.82), value: overlayState.isIslandVisible)
+        .animation(.spring(response: 0.30, dampingFraction: 0.86), value: overlayState.isExpanded)
+        .codexInterfaceTheme(settings.interfaceTheme)
         .contentShape(Rectangle())
         .onTapGesture {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
@@ -68,7 +179,7 @@ struct NotchIslandView: View {
                 viewModel.refreshAll()
             }
             Divider()
-            Button("退出 codex监测") {
+            Button("退出 NotchAI") {
                 NSApp.terminate(nil)
             }
         }
@@ -79,7 +190,12 @@ struct NotchIslandView: View {
 
     private var islandBackground: some View {
         BottomRoundedRectangle(radius: 21)
-            .fill(Color.black.opacity(0.985))
+            .fill(theme.surfaceFill)
+            .overlay(
+                BottomRoundedRectangle(radius: 21)
+                    .stroke(theme.surfaceBorder, lineWidth: 0.8)
+            )
+            .shadow(color: theme.surfaceShadow, radius: 8, x: 0, y: 2)
             .frame(
                 width: IslandMetrics.width,
                 height: IslandMetrics.collapsedHeight,
@@ -92,7 +208,7 @@ struct NotchIslandView: View {
 
     private var centerNotchMask: some View {
         BottomRoundedRectangle(radius: 20)
-            .fill(Color.black)
+            .fill(theme.notchMaskFill)
             .frame(width: IslandMetrics.notchWidth, height: IslandMetrics.collapsedHeight)
             .offset(x: 0, y: 0)
     }
@@ -185,11 +301,11 @@ struct NotchIslandView: View {
 
     private var collapsedTitleColor: Color {
         if effectiveDisplaySource == .codex {
-            return snapshot.isRunning ? .white.opacity(0.94) : .white.opacity(0.74)
+            return snapshot.isRunning ? theme.primaryText : theme.dimText
         }
         switch collapsedSeverity {
         case .none:
-            return .white.opacity(0.80)
+            return theme.primaryText
         case .warning:
             return Color(red: 1.0, green: 0.75, blue: 0.42)
         case .error:
@@ -218,19 +334,19 @@ struct NotchIslandView: View {
                     id: "5h",
                     label: "5h",
                     value: Formatters.percent(snapshot.primaryPercent),
-                    color: Color(red: 0.61, green: 0.95, blue: 0.68)
+                    color: theme.positiveMetric
                 ),
                 CollapsedMetric(
                     id: "7d",
                     label: "7d",
                     value: Formatters.percent(snapshot.secondaryPercent),
-                    color: Color(red: 0.50, green: 0.78, blue: 1.00)
+                    color: theme.infoMetric
                 )
             ]
         case .remoteCodex:
             let remote = remoteViewModel.snapshot
             return [
-                CollapsedMetric(id: "ok", label: "正", value: "\(remote.healthyCount)", color: Color(red: 0.61, green: 0.95, blue: 0.68)),
+                CollapsedMetric(id: "ok", label: "正", value: "\(remote.healthyCount)", color: theme.positiveMetric),
                 CollapsedMetric(id: "bad", label: "异", value: "\(remote.quotaCount + remote.abnormalCount)", color: collapsedSeverity == .error ? Color(red: 1.0, green: 0.28, blue: 0.30) : Color(red: 1.0, green: 0.55, blue: 0.25))
             ]
         case .newAPI:
@@ -242,20 +358,26 @@ struct NotchIslandView: View {
 
     private func balanceCollapsedMetrics(_ snapshot: BalanceMonitorSnapshot) -> [CollapsedMetric] {
         [
-            CollapsedMetric(id: "\(snapshot.source.rawValue)-accounts", label: "账", value: "\(snapshot.accounts.count)", color: Color(red: 0.61, green: 0.95, blue: 0.68)),
-            CollapsedMetric(id: "\(snapshot.source.rawValue)-amount", label: "余", value: snapshot.totalAmountText, color: Color(red: 0.50, green: 0.78, blue: 1.00))
+            CollapsedMetric(id: "\(snapshot.source.rawValue)-accounts", label: "账", value: "\(snapshot.accounts.count)", color: theme.positiveMetric),
+            CollapsedMetric(id: "\(snapshot.source.rawValue)-amount", label: "余", value: snapshot.totalAmountText, color: theme.infoMetric)
         ]
     }
 }
 
 private struct CollapsedMetricRow: View {
     let metric: CollapsedMetric
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             Text(metric.label)
                 .frame(width: 16, alignment: .leading)
-                .foregroundStyle(.white.opacity(0.60))
+                .foregroundStyle(theme.metricLabelText)
 
             Color.clear
                 .frame(width: 3)
@@ -277,6 +399,7 @@ struct DetailPanelView: View {
     @ObservedObject var remoteViewModel: RemoteMonitorViewModel
     @ObservedObject var newAPIViewModel: BalanceMonitorViewModel
     @ObservedObject var subAPIViewModel: BalanceMonitorViewModel
+    @ObservedObject var overlayState: OverlayState
     @ObservedObject var settings: CodexNotchSettings
     let onSettings: () -> Void
     let onLocalRefresh: () -> Void
@@ -284,15 +407,26 @@ struct DetailPanelView: View {
     let onNewAPIRefresh: () -> Void
     let onSubAPIRefresh: () -> Void
     @State private var detailPage: DetailPage = .codex
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
 
     private var snapshot: UsageSnapshot {
         viewModel.snapshot
     }
 
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: settings.interfaceTheme, systemColorScheme: colorScheme)
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             BottomRoundedRectangle(radius: 24)
-                .fill(Color.black.opacity(0.985))
+                .fill(theme.surfaceFill)
+                .overlay(
+                    BottomRoundedRectangle(radius: 24)
+                        .stroke(theme.surfaceBorder, lineWidth: 0.8)
+                )
+                .shadow(color: theme.surfaceShadow, radius: 12, x: 0, y: 3)
 
             VStack(spacing: 10) {
                 header
@@ -319,6 +453,9 @@ struct DetailPanelView: View {
         }
         .frame(width: IslandMetrics.width, height: detailHeight)
         .clipShape(BottomRoundedRectangle(radius: 24))
+        .scaleEffect(overlayState.isDetailVisible ? 1 : 0.64, anchor: .top)
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: overlayState.isDetailVisible)
+        .codexInterfaceTheme(settings.interfaceTheme)
     }
 
     private var displayedTasks: [CodexTask] {
@@ -358,7 +495,7 @@ struct DetailPanelView: View {
         HStack(alignment: .center, spacing: 6) {
             Text(headerTitle)
                 .font(.system(size: 11, weight: .heavy))
-                .foregroundStyle(.white.opacity(0.82))
+                .foregroundStyle(theme.primaryText)
                 .lineLimit(1)
                 .frame(height: IslandMetrics.detailHeaderHeight, alignment: .center)
 
@@ -422,7 +559,7 @@ struct DetailPanelView: View {
     private var headerStatusColor: Color {
         switch selectedPage {
         case .codex:
-            snapshot.isRunning ? Color(red: 0.61, green: 0.95, blue: 0.68) : .white.opacity(0.48)
+            snapshot.isRunning ? Color(red: 0.61, green: 0.95, blue: 0.68) : theme.inactiveText
         case .remoteCodex:
             remoteStatusColor
         case .newAPI:
@@ -496,7 +633,7 @@ struct DetailPanelView: View {
                 } label: {
                     ZStack {
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(selectedPage == page ? Color.white.opacity(0.12) : Color.white.opacity(0.035))
+                            .fill(selectedPage == page ? theme.selectedFill : theme.cardFill)
 
                         Text(page.title)
                             .font(.system(size: 10, weight: .bold))
@@ -506,7 +643,7 @@ struct DetailPanelView: View {
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
-                .foregroundStyle(selectedPage == page ? .white.opacity(0.92) : .white.opacity(0.48))
+                .foregroundStyle(selectedPage == page ? theme.primaryText : theme.inactiveText)
             }
         }
         .frame(height: IslandMetrics.detailPageSwitcherHeight)
@@ -628,16 +765,16 @@ struct DetailPanelView: View {
         HStack {
             Text(remoteViewModel.snapshot.message ?? "暂无远程账号")
                 .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.58))
+                .foregroundStyle(theme.secondaryText)
                 .lineLimit(2)
             Spacer()
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 50)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(theme.border, lineWidth: 1)
         )
     }
 
@@ -678,16 +815,16 @@ struct DetailPanelView: View {
         HStack {
             Text(snapshot.message ?? "暂无账户")
                 .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.58))
+                .foregroundStyle(theme.secondaryText)
                 .lineLimit(2)
             Spacer()
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 50)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(theme.border, lineWidth: 1)
         )
     }
 
@@ -740,16 +877,16 @@ struct DetailPanelView: View {
         HStack {
             Text(snapshot.errorMessage ?? "暂无 Codex 活动")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.58))
+                .foregroundStyle(theme.secondaryText)
                 .lineLimit(1)
             Spacer()
         }
         .padding(.horizontal, 10)
         .frame(height: 36)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(theme.border, lineWidth: 1)
         )
     }
 
@@ -767,6 +904,12 @@ private struct StatusDot: View {
     let isRunning: Bool
     let pulse: Bool
     let enablePulse: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         ZStack {
@@ -780,10 +923,10 @@ private struct StatusDot: View {
             }
 
             Circle()
-                .fill(isRunning ? Color(red: 0.20, green: 0.94, blue: 0.43) : Color(red: 0.31, green: 0.33, blue: 0.37))
+                .fill(isRunning ? Color(red: 0.20, green: 0.94, blue: 0.43) : theme.idleDot)
                 .frame(width: 8, height: 8)
                 .shadow(
-                    color: isRunning ? Color(red: 0.20, green: 0.94, blue: 0.43).opacity(0.9) : .white.opacity(0.08),
+                    color: isRunning ? Color(red: 0.20, green: 0.94, blue: 0.43).opacity(0.9) : theme.idleShadow,
                     radius: isRunning ? 8 : 1,
                     x: 0,
                     y: 0
@@ -797,6 +940,12 @@ private struct SeverityDot: View {
     let severity: RemoteAlertSeverity
     let pulse: Bool
     let enablePulse: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         ZStack {
@@ -820,7 +969,7 @@ private struct SeverityDot: View {
     private var color: Color {
         switch severity {
         case .none:
-            Color(red: 0.31, green: 0.33, blue: 0.37)
+            theme.idleDot
         case .warning:
             Color(red: 1.0, green: 0.55, blue: 0.25)
         case .error:
@@ -830,11 +979,18 @@ private struct SeverityDot: View {
 }
 
 private struct IconButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.white.opacity(configuration.isPressed ? 0.68 : 0.58))
+            .foregroundStyle(configuration.isPressed ? theme.dimText : theme.secondaryText)
             .frame(width: 18, height: 18)
-            .background(Color.white.opacity(configuration.isPressed ? 0.08 : 0.035), in: Circle())
+            .background(configuration.isPressed ? theme.buttonPressedFill : theme.buttonFill, in: Circle())
     }
 }
 
@@ -869,13 +1025,19 @@ private struct RefreshIcon: View {
 
 private struct TaskRow: View {
     let task: CodexTask
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text(task.title)
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(theme.primaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
@@ -889,7 +1051,7 @@ private struct TaskRow: View {
             HStack(spacing: 6) {
                 Text(task.detail)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.56))
+                    .foregroundStyle(theme.secondaryText)
                     .lineLimit(1)
 
                 Spacer(minLength: 8)
@@ -909,15 +1071,15 @@ private struct TaskRow: View {
 
                 Text(Formatters.compactTokens(task.tokenCount))
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.66))
+                    .foregroundStyle(theme.dimText)
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(theme.border, lineWidth: 1)
         )
     }
 
@@ -928,13 +1090,19 @@ private struct TaskRow: View {
         case .recent:
             Color(red: 0.50, green: 0.78, blue: 1.00)
         case .idle:
-            .white.opacity(0.48)
+            theme.inactiveText
         }
     }
 }
 
 private struct RemoteAccountRow: View {
     let account: RemoteCodexAccount
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -946,7 +1114,7 @@ private struct RemoteAccountRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(account.displayName)
                     .font(.system(size: 10.5, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.90))
+                    .foregroundStyle(theme.strongText)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
@@ -962,7 +1130,7 @@ private struct RemoteAccountRow: View {
 
                     Text(account.detailText)
                         .font(.system(size: 9.3, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.50))
+                        .foregroundStyle(theme.tertiaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -984,10 +1152,10 @@ private struct RemoteAccountRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(minHeight: quotaWindows.count > 2 ? 74 : 62)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(theme.border, lineWidth: 1)
         )
     }
 
@@ -1016,7 +1184,7 @@ private struct RemoteAccountRow: View {
                     Text("\(window.shortLabel) \(window.remainingText)")
                         .font(.system(size: 8.4, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(window.reachesThreshold ? Color(red: 1.0, green: 0.55, blue: 0.25) : .white.opacity(0.62))
+                        .foregroundStyle(window.reachesThreshold ? Color(red: 1.0, green: 0.55, blue: 0.25) : theme.dimText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.64)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -1032,12 +1200,18 @@ private struct RemoteAccountRow: View {
         if account.displayQuotaWindows.contains(where: \.reachesThreshold) {
             return Color(red: 1.0, green: 0.55, blue: 0.25)
         }
-        return .white.opacity(0.62)
+        return theme.dimText
     }
 }
 
 private struct BalanceAccountRow: View {
     let account: BalanceAccount
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -1049,13 +1223,13 @@ private struct BalanceAccountRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(account.displayName)
                     .font(.system(size: 10.5, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.90))
+                    .foregroundStyle(theme.strongText)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 Text(account.detailText)
                     .font(.system(size: 9.3, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.50))
+                    .foregroundStyle(theme.tertiaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -1071,7 +1245,7 @@ private struct BalanceAccountRow: View {
                 Text(account.amountText)
                     .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.66))
+                    .foregroundStyle(theme.dimText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
             }
@@ -1080,10 +1254,10 @@ private struct BalanceAccountRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(height: 62)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.cardFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(theme.border, lineWidth: 1)
         )
     }
 }
@@ -1091,37 +1265,49 @@ private struct BalanceAccountRow: View {
 private struct RemoteSummaryCell: View {
     let label: String
     let value: String
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         VStack(spacing: 2) {
             Text(label)
                 .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.50))
+                .foregroundStyle(theme.tertiaryText)
             Text(value)
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.90))
+                .foregroundStyle(theme.strongText)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 7)
-        .background(Color.white.opacity(0.026), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.subtleFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
 private struct PeriodUsageCell: View {
     let label: String
     let value: String
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.codexInterfaceTheme) private var interfaceTheme
+
+    private var theme: NotchTheme {
+        NotchTheme(interfaceTheme: interfaceTheme, systemColorScheme: colorScheme)
+    }
 
     var body: some View {
         VStack(spacing: 3) {
             Text(label)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.52))
+                .foregroundStyle(theme.tertiaryText)
             Text(value)
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(theme.primaryText)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .background(Color.white.opacity(0.026), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.subtleFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
