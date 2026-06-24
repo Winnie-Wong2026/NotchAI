@@ -85,7 +85,8 @@ final class NotchOverlayController {
         static let islandDuration: TimeInterval = 0.22
         static let detailDuration: TimeInterval = 0.28
         static let idleHideDelay: TimeInterval = 0.38
-        static let revealPadding: CGFloat = 8
+        static let revealHorizontalPadding: CGFloat = 10
+        static let revealHeight: CGFloat = 20
     }
 
     private let settings = CodexNotchSettings()
@@ -365,9 +366,10 @@ final class NotchOverlayController {
 
     private func closeIfClickIsOutside() {
         let location = NSEvent.mouseLocation
-        let isInsideOverlay = revealFrame.contains(location)
+        let isInsideOverlay = collapsedInteractionFrame.contains(location)
             || (overlayState.isExpanded && detailWindow.frame.contains(location))
-        isPointerInsideRevealArea = isInsideOverlay
+        isPointerInsideRevealArea = pointerIsInsideTrackingArea(location)
+        updateIslandMouseEventHandling(location: location)
 
         if isInsideOverlay {
             setIslandVisible(true, animated: true)
@@ -453,10 +455,32 @@ final class NotchOverlayController {
     }
 
     private var revealFrame: NSRect {
-        islandVisibleFrame.insetBy(
-            dx: -OverlayAnimation.revealPadding,
-            dy: -OverlayAnimation.revealPadding
+        let width = IslandMetrics.notchWidth + OverlayAnimation.revealHorizontalPadding * 2
+        return NSRect(
+            x: islandVisibleFrame.midX - width / 2,
+            y: islandVisibleFrame.maxY - OverlayAnimation.revealHeight,
+            width: width,
+            height: OverlayAnimation.revealHeight
         )
+    }
+
+    private var collapsedInteractionFrame: NSRect {
+        NSRect(
+            x: islandVisibleFrame.midX - IslandMetrics.notchWidth / 2,
+            y: islandVisibleFrame.minY,
+            width: IslandMetrics.notchWidth,
+            height: IslandMetrics.collapsedHeight
+        )
+    }
+
+    private func pointerIsInsideTrackingArea(_ location: NSPoint) -> Bool {
+        revealFrame.contains(location)
+            || collapsedInteractionFrame.contains(location)
+            || (overlayState.isExpanded && detailWindow.frame.contains(location))
+    }
+
+    private func updateIslandMouseEventHandling(location: NSPoint = NSEvent.mouseLocation) {
+        window.ignoresMouseEvents = !(isIslandVisible && collapsedInteractionFrame.contains(location))
     }
 
     private var shouldKeepIslandVisible: Bool {
@@ -466,8 +490,8 @@ final class NotchOverlayController {
     private func handlePointerMoved() {
         updateFrameCache()
         let location = NSEvent.mouseLocation
-        let isInside = revealFrame.contains(location)
-            || (overlayState.isExpanded && detailWindow.frame.contains(location))
+        let isInside = pointerIsInsideTrackingArea(location)
+        updateIslandMouseEventHandling(location: location)
 
         guard isInside != isPointerInsideRevealArea else {
             return
@@ -483,6 +507,7 @@ final class NotchOverlayController {
 
     private func refreshIslandVisibility(animated: Bool) {
         updateFrameCache()
+        updateIslandMouseEventHandling()
         if shouldKeepIslandVisible {
             setIslandVisible(true, animated: animated)
         } else {
@@ -518,7 +543,6 @@ final class NotchOverlayController {
 
         if visible {
             isIslandVisible = true
-            window.ignoresMouseEvents = false
             if !window.isVisible {
                 overlayState.isIslandVisible = false
                 window.setFrame(islandVisibleFrame, display: false)
@@ -533,6 +557,7 @@ final class NotchOverlayController {
                 overlayState.isIslandVisible = true
             }
             window.setFrame(islandVisibleFrame, display: true)
+            updateIslandMouseEventHandling()
         } else {
             guard isIslandVisible || window.isVisible else {
                 overlayState.isIslandVisible = false
